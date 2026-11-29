@@ -15,3 +15,9 @@ intégration continue, livraison et retour arrière).
 ## Démarrage
 
 À compléter au fil du projet.
+
+## Projet d'origine
+
+Le code de l'application provient du dépôt public
+https://github.com/Mohamed-Amine-Bejaoui/MERN-Gestion-de-stock
+Ce dépôt-ci ajoute la chaîne DevOps autour de ce code.
