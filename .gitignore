@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+logs/
+.venv/
+
+# Rapports PDF générés par l'application
+backend/public/reports/*.pdf
