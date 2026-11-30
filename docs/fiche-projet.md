@@ -68,5 +68,5 @@ Le compte rendu détaillé est disponible dans `docs/incident-v1.1.0.md`.
 
 ## 5. Preuves des pipelines
 
-- **Pipeline vert :** à compléter avec l'URL de l'exécution GitHub Actions réussie.
-- **Pipeline rouge :** à compléter avec l'URL de l'exécution GitHub Actions échouée.
+- **Pipeline vert :** https://github.com/samar-jallouli/gestion-stock-devops/actions/runs/46487100360
+- **Pipeline rouge :** https://github.com/samar-jallouli/gestion-stock-devops/actions/runs/46462848419/job/142003456770
