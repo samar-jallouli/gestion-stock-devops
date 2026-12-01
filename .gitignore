@@ -8,3 +8,6 @@ logs/
 
 # Rapports PDF générés par l'application
 backend/public/reports/*.pdf
+
+# Rapport de tests CI
+report.xml
