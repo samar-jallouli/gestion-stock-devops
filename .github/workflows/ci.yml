@@ -24,6 +24,29 @@ jobs:
         working-directory: backend
         run: npm ci
 
-      - name: Tests
+      - name: Tests et rapport
         working-directory: backend
-        run: npm test
+        run: npm test -- --ci --reporters=default --reporters=jest-junit
+        env:
+          JEST_JUNIT_OUTPUT_DIR: ./
+          JEST_JUNIT_OUTPUT_NAME: report.xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapport-tests
+          path: backend/report.xml
+
+  docker-build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: false
+          tags: gestion-stock-api:ci
