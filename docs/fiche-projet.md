@@ -1,72 +1,56 @@
 # Fiche projet — Gestion de stock (chaîne DevOps)
 
+Samar Jallouli — DSI L3, ISET — Projet DevOps de fin de module
+Dépôt : https://github.com/samar-jallouli/gestion-stock-devops
+
 ## 1. Architecture
 
 ```text
-Développeur
-    |
-    | git push / Pull Request
-    v
-GitHub
-    |
-    v
-GitHub Actions
-    |
-    +--> Vérification du projet et tests Jest
-    |
-    +--> Construction de l'image Docker
-    |
-    +--> Publication sur GitHub Container Registry (GHCR)
-              |
-              v
-    ghcr.io/samar-jallouli/gestion-stock-api:vX.Y.Z
-              |
-              v
-       Environnement staging
-       Docker Compose (port 8080)
-              |
-              +--> API Express
-              |
-              +--> MongoDB 7
-              |
-              v
-       scripts/wait-healthy.sh
-              |
-              v
-          /health
+Poste (WSL) ── git push ──> Pull request GitHub
+                                 │
+                   GitHub Actions (ci.yml)
+                   test : check-project.sh + Jest + rapport (artefact)
+                     │ needs: test
+           ┌─────────┴──────────┐
+     docker-build (PR, main)   publish (tag v*)
+     image construite           image publiée
+                                 │
+             ghcr.io/samar-jallouli/gestion-stock-api:vX.Y.Z
+                                 │ docker pull (jamais reconstruite)
+        Staging : compose.staging.yaml, port 8080
+          api (image publiée, non root, HEALTHCHECK) ──> db (mongo:7)
+                                                        volume mongodata-staging
+                                 │
+                   scripts/wait-healthy.sh ──> GET /health
 ```
 
-- **Développement local :** `compose.yaml` lance l'API et MongoDB.
-- **Staging :** `compose.staging.yaml` utilise l'image publiée sur GHCR.
-- **Persistance :** MongoDB utilise le volume `mongodata-staging`.
-- **Réseau :** l'API communique avec MongoDB via le nom du service `db`.
-- **Sécurité :** le port MongoDB n'est pas publié sur l'hôte.
+- **Dev** : `docker compose up -d --build` construit l'API et lance MongoDB (port 3000).
+- **Réseau** : l'API joint la base par le nom du service `db` ; le port 27017 n'est pas publié.
+- **Démarrage ordonné** : l'API attend que `db` soit `healthy` (`depends_on: service_healthy`).
 
-## 2. Versions
+## 2. Version mise en service
 
-- **v1.0.0 :** version stable publiée sur GHCR et validée en staging.
-- **v1.1.0 :** version volontairement défectueuse, conservée sur la branche `demo/v1.1.0-defectueuse` pour démontrer le rollback. Elle n'a pas été fusionnée dans `main`.
+- **En service : v1.0.0** — tag annoté sur `main`, image
+  `ghcr.io/samar-jallouli/gestion-stock-api:v1.0.0`, staging sain (`/health` → 200).
+- v1.1.0 : version volontairement défectueuse (branche `demo/v1.1.0-defectueuse`,
+  non fusionnée), utilisée pour démontrer le retour arrière.
 
-## 3. Déploiement et rollback
+## 3. Déroulé du retour arrière (incident v1.1.0)
 
-1. Publication de l'image Docker versionnée sur GHCR à partir d'un tag Git.
-2. Récupération de l'image avec `docker compose pull`.
-3. Déploiement en staging avec `docker compose up -d`.
-4. Vérification de l'état de santé avec `scripts/wait-healthy.sh`.
-5. En cas d'échec, consultation des journaux avec `docker compose logs`.
-6. Retour à la version précédente en modifiant `IMAGE_TAG` dans `.env.deploy`, puis redéploiement de l'image existante, sans reconstruction.
+| Heure | Action | Résultat |
+|---|---|---|
+| 21:16:50 | `IMAGE_TAG=v1.1.0` → `docker compose pull` → `up -d` | conteneur démarré |
+| 21:17 → 21:18 | `./scripts/wait-healthy.sh` | 12 échecs → « staging non sain », code 1 |
+| 21:18 | `docker compose logs --tail=50 api` | 1re erreur : `uri parameter to openUri() must be a string, got "undefined"` |
+| 21:19 | `IMAGE_TAG=v1.0.0` dans `.env.deploy` → `up -d` | image déjà publiée, aucune reconstruction |
+| 21:20:22 | `./scripts/wait-healthy.sh` | « staging sain », code 0 |
 
-## 4. Incident v1.1.0
+- **Cause** : `index.js` lisait `MONGO_URL` au lieu de `MONGO_URI`. La CI était verte,
+  car les tests ne démarrent pas la connexion à MongoDB.
+- **Indisponibilité** : environ 3 min 30 s.
+- **Détail** : `docs/incident-v1.1.0.md`.
 
-La version v1.1.0 utilisait `MONGO_URL` au lieu de `MONGO_URI` pour établir la connexion à MongoDB.
+## 4. Preuves des pipelines
 
-L'API ne démarrait donc pas correctement et le contrôle de santé échouait.
-
-Le retour à v1.0.0 a permis de rétablir le service. Le contrôle final a affiché `staging sain` avec un code de sortie 0.
-
-Le compte rendu détaillé est disponible dans `docs/incident-v1.1.0.md`.
-
-## 5. Preuves des pipelines
-
-- **Pipeline vert :** https://github.com/samar-jallouli/gestion-stock-devops/actions/runs/46487100360
-- **Pipeline rouge :** https://github.com/samar-jallouli/gestion-stock-devops/actions/runs/46462848419/job/142003456770
+- Réussi (PR #7) : https://github.com/samar-jallouli/gestion-stock-devops/actions/runs/46487100360
+- En échec (PR #6, test cassé volontairement) : https://github.com/samar-jallouli/gestion-stock-devops/actions/runs/46462848419
